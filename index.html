@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SD Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Cairo:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{--bg1:#3a1210;--bg2:#1d0908;--panel:rgba(40,14,13,.82);--panel2:rgba(255,255,255,.05);--line:rgba(255,255,255,.12);
+        --text:#fbefe6;--muted:#c9a99a;--orange:#f5a623;--orange2:#e8832a;--err:#ff8a7a;--ok:#6fd08c}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:Poppins,Cairo,system-ui,sans-serif;color:var(--text);
+       background:radial-gradient(1200px 700px at 20% 10%,#7a2a14 0%,transparent 60%),linear-gradient(160deg,var(--bg1),var(--bg2));background-attachment:fixed}
+  button,input{font:inherit;color:inherit}
+  .hidden{display:none!important}
+  .muted{color:var(--muted)}
+  :focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+  #scene{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+  body.plain #scene{display:none}
+  .center,#app{position:relative;z-index:1}
+
+  .center{min-height:100%;display:grid;place-items:center;padding:20px}
+  .card{width:min(420px,100%);padding:34px 32px 26px;border-radius:22px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(8px);text-align:center}
+  .badge{display:inline-block;padding:7px 16px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.14em;color:var(--orange);background:rgba(245,166,35,.12);border:1px solid rgba(245,166,35,.35)}
+  .card h1{margin:18px 0 6px;font-size:30px}
+  .sub{margin:0 0 22px;color:var(--muted);font-family:Cairo,Poppins,sans-serif;font-size:16px}
+  .field{width:100%;padding:16px 18px;margin-bottom:12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);outline:none}
+  .field::placeholder{color:var(--muted)}
+  .field:focus{border-color:var(--orange)}
+  .btn{width:100%;padding:15px;border:0;border-radius:12px;font-weight:600;cursor:pointer;color:#fff;background:linear-gradient(90deg,var(--orange),var(--orange2));margin-top:10px}
+  .btn:disabled{opacity:.6;cursor:wait}
+  .link{background:none;border:0;color:var(--orange);cursor:pointer;margin-top:16px;padding:6px}
+  .error{min-height:20px;margin:2px 0 0;color:var(--err);font-size:13px}
+
+  #app{height:100%;display:grid;grid-template-columns:270px 1fr;gap:14px;padding:14px;max-width:1200px;margin:0 auto}
+  aside,main{background:var(--panel);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(8px);min-height:0}
+  aside{display:flex;flex-direction:column;gap:14px;padding:18px 14px;overflow:auto}
+  .segl{font-size:12px;color:var(--muted);margin-bottom:4px}
+  .seg{padding:12px;border-radius:12px;background:rgba(245,166,35,.1);border:1px solid rgba(245,166,35,.3)}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #segCode{font-size:20px;font-weight:700;letter-spacing:.06em;color:var(--orange);overflow-wrap:anywhere}
+  .sm{padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-size:13px}
+  .sm:hover{border-color:var(--orange)}
+  .sgi{display:block;width:100%;text-align:left;padding:9px 11px;margin-bottom:6px;border-radius:10px;border:1px solid transparent;background:var(--panel2);cursor:pointer}
+  .sgi[aria-current="true"]{border-color:rgba(245,166,35,.55);background:rgba(245,166,35,.14)}
+  .sgt{display:flex;align-items:center;gap:8px}
+  .sgt strong{letter-spacing:.04em}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+  .dot.off{background:#7d6a64}
+  .me{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);font-size:14px}
+  header .row{flex-wrap:wrap;justify-content:flex-end}
+
+  main{display:flex;flex-direction:column;overflow:hidden}
+  header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line);font-weight:600}
+  header small{font-weight:400}
+  #list{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:6px}
+  .empty{margin:auto;color:var(--muted);text-align:center;padding:16px}
+  .msg{max-width:min(560px,82%);padding:9px 13px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);align-self:flex-start}
+  .msg.mine{align-self:flex-end;background:linear-gradient(90deg,#d97a28,var(--orange2));border-color:transparent}
+  .msg b{display:block;font-size:12px;color:var(--orange);margin-bottom:2px}
+  .msg.mine b{display:none}
+  .msg .tx{white-space:pre-wrap;overflow-wrap:anywhere}
+  .msg .t{display:block;text-align:end;font-size:11px;opacity:.65;margin-top:3px}
+  .bar{display:flex;gap:10px;padding:14px;border-top:1px solid var(--line)}
+  .bar .field{margin:0;padding:13px 16px;border-radius:14px}
+  .bar .btn{width:auto;margin:0;padding:0 24px}
+
+  .rooms{display:flex;flex-direction:column;gap:4px}
+  .room{text-align:left;padding:10px 12px;border-radius:10px;border:0;background:none;cursor:pointer;color:var(--muted)}
+  .room:hover{background:var(--panel2)}
+  .room[aria-current="true"]{background:rgba(245,166,35,.15);color:var(--orange);font-weight:600}
+  .adminbtn{padding:10px;border-radius:10px;border:1px solid rgba(245,166,35,.45);background:rgba(245,166,35,.12);color:var(--orange);cursor:pointer;font-weight:600}
+  .msg{position:relative}
+  .msg .del{position:absolute;top:4px;inset-inline-end:6px;border:0;background:none;cursor:pointer;opacity:0;color:inherit}
+  .msg:hover .del,.msg .del:focus-visible{opacity:.85}
+  @media (hover:none){.msg .del{opacity:.8}}
+  .msg.gone .tx{font-style:italic;opacity:.6}
+  .note{padding:14px;text-align:center;color:var(--muted);border-top:1px solid var(--line);font-size:14px}
+  .sm.danger{color:var(--err)}
+  .sm.armed{background:var(--err);color:#2a0d0c;border-color:var(--err)}
+  #panel{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:12px;background:rgba(10,3,3,.72)}
+  .sheet{width:min(860px,100%);height:min(90vh,820px);display:flex;flex-direction:column;background:#2a0d0c;border:1px solid var(--line);border-radius:20px;overflow:hidden}
+  .sbody{flex:1;overflow:auto;padding:16px 20px}
+  .ubar{display:flex;gap:8px;margin-bottom:12px}
+  .ubar .field{margin:0;padding:11px 14px}
+  .toast{min-height:20px;margin:0 0 8px;color:var(--orange);font-size:13px}
+  .urow{padding:11px 0;border-bottom:1px solid var(--line)}
+  .uline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .tag.admin{color:var(--orange);border-color:rgba(245,166,35,.5)}
+  .tag.muted{color:#ffd27a}
+  .tag.banned{color:var(--err);border-color:rgba(255,138,122,.5)}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .pwrow{display:flex;gap:6px;margin-top:8px}
+  .pwrow input{flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);outline:none}
+
+  .people{list-style:none;margin:0;padding:0;font-size:14px}
+  .people li{display:flex;align-items:center;gap:8px;padding:3px 0}
+  .sgp{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:6px;font-size:12px}
+  .sgn{display:inline-flex;align-items:center;gap:5px;color:var(--muted)}
+  .sgn.on{color:var(--text)}
+  @media (max-width:720px){
+    #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding:8px;gap:8px}
+    aside{max-height:36vh;padding:12px}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<section id="auth" class="center hidden">
+  <div class="card">
+    <span class="badge">WEB CHAT</span>
+    <h1 id="authTitle">Log in</h1>
+    <p class="sub">ادخل وشارك مع زمايلك</p>
+    <form id="authForm">
+      <input class="field" id="u" placeholder="Username" autocomplete="username" required>
+      <input class="field" id="p" type="password" placeholder="Password" autocomplete="current-password" required>
+      <p class="error" id="authErr" role="alert"></p>
+      <button class="btn" id="authBtn">Log in</button>
+    </form>
+    <div><button class="link" id="toggle" type="button">New here? Create an account</button>
+    <button class="link" id="adminToggle" type="button">Admin login</button></div>
+  </div>
+</section>
+
+<section id="segScreen" class="center hidden">
+  <div class="card">
+    <span class="badge">SEGMENT</span>
+    <h1>Join your segment</h1>
+    <p class="sub">اكتب الـ Segment ID عشان تدخل الروم مع زمايلك</p>
+    <form id="segForm" autocomplete="off">
+      <input class="field" id="segIn" placeholder="Segment ID" maxlength="24" dir="auto" required>
+      <p class="error" id="segErr" role="alert"></p>
+      <button class="btn">Join</button>
+    </form>
+    <button class="link" id="segBack" type="button">Back</button>
+  </div>
+</section>
+
+<div id="app" class="hidden">
+  <aside>
+    <div class="seg" id="userBox">
+      <div class="segl">Segment ID</div>
+      <div class="row"><strong id="segCode"></strong><button class="sm" id="segChange" type="button">Change</button></div>
+    </div>
+    <div id="adminBox" class="hidden">
+      <div class="segl" id="segTitle">All segments</div>
+      <div id="segs"></div>
+    </div>
+    <div>
+      <div class="segl">Rooms</div>
+      <nav class="rooms" id="rooms"></nav>
+    </div>
+    <div>
+      <div class="segl" id="onTitle">Online</div>
+      <ul class="people" id="people"></ul>
+    </div>
+    <button class="adminbtn hidden" id="adminBtn" type="button">Admin panel</button>
+    <div class="me"><span id="me"></span></div>
+  </aside>
+  <main>
+    <header><span id="title"></span><div class="row"><small class="muted" id="status">connecting…</small><button class="sm danger hidden" id="clearBtn" type="button">Clear room</button><button class="sm" id="out" type="button">Log out</button></div></header>
+    <div id="list" aria-live="polite"></div>
+    <form class="bar" id="composer">
+      <input class="field" id="box" placeholder="Write a message" maxlength="1000" autocomplete="off" dir="auto" aria-label="Message">
+      <button class="btn">Send</button>
+    </form>
+    <div class="note hidden" id="note"></div>
+  </main>
+</div>
+
+<div id="panel" class="hidden" role="dialog" aria-modal="true" aria-label="Admin panel">
+  <div class="sheet">
+    <header><strong>Admin panel</strong><button class="sm" id="panelClose" type="button">Close</button></header>
+    <div class="sbody">
+      <p class="muted" id="stats"></p>
+      <p class="toast" id="toast" role="status"></p>
+      <div class="ubar">
+        <input class="field" id="uSearch" placeholder="Search by name or segment" aria-label="Search users">
+        <button class="sm" id="uRefresh" type="button">Refresh</button>
+      </div>
+      <div id="uList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const S = { token: '', user: null, seg: '', room: 'general', last: 0, loaded: false, muted: false, gen: 0, timer: null, segTimer: null, mode: 'login', segs: [] };
+  const call = (fn, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a));
+  const ls = {
+    get: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+  const msg = e => String((e && e.message) || e || '').replace(/^Error:\s*/, '') || 'Connection problem. Try again.';
+  const dead = e => /AUTH|BANNED/.test(msg(e));
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function show(id) { ['auth', 'segScreen', 'app'].forEach(x => $(x).classList.toggle('hidden', x !== id)); scene(id !== 'app'); }
+  function ago(ms) {
+    const m = Math.floor((Date.now() - ms) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' d ago';
+  }
+  function expired() { reset('You were signed out. Log in again.'); }
+  function reset(m) {
+    clearTimeout(S.timer); clearTimeout(S.segTimer); S.gen++; S.token = ''; S.user = null;
+    ls.set('chat.token', ''); show('auth'); $('authErr').textContent = m || '';
+  }
+  function out() { call('logout', S.token).catch(() => {}); reset(''); }
+
+  /* ---------- 3D background (runs only on the login and segment screens) ---------- */
+  let R = null, cam, sc, raf = 0, T = 0; const items = [];
+  const mesh = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: c, flatShading: true })); m.position.set(x || 0, y || 0, z || 0); return m; };
+  function car(body, cab, pick) {
+    const g = new THREE.Group();
+    g.add(mesh(new THREE.BoxGeometry(3.4, .8, 1.5), body, 0, .6, 0));
+    g.add(mesh(new THREE.BoxGeometry(1.5, .75, 1.3), cab, pick ? -.7 : -.1, 1.35, 0));
+    if (pick) g.add(mesh(new THREE.BoxGeometry(1.4, .3, 1.4), cab, .95, .95, 0));
+    [[-1.1, -.8], [-1.1, .8], [1.1, -.8], [1.1, .8]].forEach(p => { const w = mesh(new THREE.CylinderGeometry(.42, .42, .3, 10), 0x2b2523, p[0], .35, p[1]); w.rotation.x = Math.PI / 2; g.add(w); });
+    return g;
+  }
+  function sign(ring, face) {
+    const g = new THREE.Group(), a = mesh(new THREE.CylinderGeometry(1.1, 1.1, .18, 24), ring), b = mesh(new THREE.CylinderGeometry(.78, .78, .2, 24), face);
+    a.rotation.x = b.rotation.x = Math.PI / 2; g.add(a, b); return g;
+  }
+  function trafficLight() {
+    const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(.9, 2.2, .7), 0x2b2523));
+    [.7, 0, -.7].forEach((y, i) => g.add(mesh(new THREE.SphereGeometry(.26, 10, 8), i === 2 ? 0xe5392b : 0x4a403c, 0, y, .4))); return g;
+  }
+  function cone() {
+    const g = new THREE.Group(); g.add(mesh(new THREE.ConeGeometry(.6, 1.6, 10), 0xf07a1f, 0, .8, 0), mesh(new THREE.BoxGeometry(1.4, .12, 1.4), 0xf07a1f)); return g;
+  }
+  function initScene() {
+    if (R || !window.THREE) return;
+    R = new THREE.WebGLRenderer({ canvas: $('scene'), alpha: true, antialias: true });
+    R.setPixelRatio(Math.min(devicePixelRatio, 2));
+    cam = new THREE.PerspectiveCamera(45, 1, .1, 100); cam.position.z = 18;
+    sc = new THREE.Scene();
+    sc.add(new THREE.AmbientLight(0xffe3d0, .85));
+    const d = new THREE.DirectionalLight(0xffffff, .9); d.position.set(5, 8, 7); sc.add(d);
+    [[car(0xffffff, 0x4a4350, 1), -.84, .15, .95, .5], [car(0xf2b233, 0x4a4350), .2, .8, .8, -.4],
+     [car(0xc0392b, 0x4a4350, 1), .92, -.45, .8, .3], [car(0xc0392b, 0x4a4350, 1), -.2, -.82, .85, -.3],
+     [car(0xf3c9a0, 0x3b3440), .9, -.88, .9, .6], [sign(0x9e2a22, 0xeee6e0), -.38, .42, .9, 0],
+     [sign(0xb02e2e, 0xb8302d), .9, .32, .9, 0], [trafficLight(), .74, -.12, .8, 0], [cone(), .56, -.9, .8, 0]
+    ].forEach(a => {
+      const o = a[0]; o.userData = { nx: a[1], ny: a[2], s: a[3], ph: Math.random() * 6, sp: (.2 + Math.random() * .4) * (Math.random() < .5 ? -1 : 1) };
+      o.rotation.set(.25, a[4], 0); sc.add(o); items.push(o);
+    });
+  }
+  function fit() {
+    const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    const hh = Math.tan(Math.PI / 8) * 18, hw = hh * cam.aspect, k = Math.min(1, cam.aspect / 1.6);
+    items.forEach(o => { const u = o.userData; u.by = u.ny * hh; o.position.set(u.nx * hw, u.by, 0); o.scale.setScalar(u.s * k); });
+  }
+  function frame() {
+    raf = requestAnimationFrame(frame); T += .016;
+    items.forEach(o => { const u = o.userData; o.rotation.y += u.sp * .01; o.position.y = u.by + Math.sin(T * .6 + u.ph) * .35; });
+    R.render(sc, cam);
+  }
+  function scene(on) {
+    document.body.classList.toggle('plain', !on); cancelAnimationFrame(raf); raf = 0;
+    if (!on) return;
+    initScene(); if (!R) return; fit();
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) R.render(sc, cam); else frame();
+  }
+  addEventListener('resize', () => { if (R && raf) fit(); });
+
+  /* ---------- Log in / register / admin login ---------- */
+  const FN = { login: 'login', register: 'register', admin: 'adminLogin' };
+  const TITLES = { login: 'Log in', register: 'Create account', admin: 'Admin login' };
+  function setMode(m) {
+    S.mode = m;
+    $('authTitle').textContent = $('authBtn').textContent = TITLES[m];
+    $('toggle').textContent = m === 'register' ? 'Have an account? Log in' : m === 'admin' ? 'Back to user login' : 'New here? Create an account';
+    $('adminToggle').classList.toggle('hidden', m === 'admin');
+    $('p').autocomplete = m === 'register' ? 'new-password' : 'current-password';
+    $('authErr').textContent = '';
+  }
+  $('toggle').onclick = () => setMode(S.mode === 'login' ? 'register' : 'login');
+  $('adminToggle').onclick = () => setMode('admin');
+  $('authForm').onsubmit = e => {
+    e.preventDefault(); $('authBtn').disabled = true; $('authErr').textContent = '';
+    call(FN[S.mode], $('u').value, $('p').value).then(r => {
+      $('authBtn').disabled = false;
+      if (!r.ok) { $('authErr').textContent = r.error; return; }
+      $('p').value = ''; enter(r);
+    }).catch(err => { $('authBtn').disabled = false; $('authErr').textContent = msg(err); });
+  };
+
+  function enter(r) {
+    S.token = r.token || S.token; S.user = r.user; ls.set('chat.token', S.token);
+    const admin = S.user.role === 'admin';
+    S.seg = admin ? ls.get('chat.mon') : (r.segment || '');
+    $('me').textContent = S.user.name + (admin ? ' (admin)' : '');
+    $('userBox').classList.toggle('hidden', admin);
+    $('adminBox').classList.toggle('hidden', !admin);
+    $('adminBtn').classList.toggle('hidden', !admin);
+    S.muted = false; renderRooms();
+    if (!admin && !S.seg) { askSeg(); return; }
+    show('app'); openSeg();
+    if (admin) loadSegs();
+  }
+  $('out').onclick = out;
+
+  /* ---------- Segment (users) ---------- */
+  function askSeg() { $('segBack').textContent = S.seg ? 'Back' : 'Log out'; show('segScreen'); $('segIn').value = S.seg; $('segErr').textContent = ''; $('segIn').focus(); }
+  $('segChange').onclick = askSeg;
+  $('segBack').onclick = () => { if (S.seg && S.user.role !== 'admin') show('app'); else out(); };
+  $('segForm').onsubmit = e => {
+    e.preventDefault();
+    call('join', S.token, $('segIn').value).then(r => {
+      if (!r.ok) { $('segErr').textContent = r.error; return; }
+      S.seg = r.segment; show('app'); openSeg();
+    }).catch(err => { if (dead(err)) expired(); else $('segErr').textContent = msg(err); });
+  };
+
+  /* ---------- Admin: every segment in use ---------- */
+  function loadSegs() {
+    clearTimeout(S.segTimer);
+    call('segments', S.token).then(r => {
+      S.segs = r.segments; renderSegs();
+      if (!S.seg && S.segs.length) pick(sorted()[0].id);
+    }).catch(err => { if (dead(err)) expired(); else $('segTitle').textContent = msg(err); })
+      .finally(() => { if (S.token && S.user && S.user.role === 'admin') S.segTimer = setTimeout(loadSegs, 8000); });
+  }
+  function sorted() { return S.segs.slice().sort((a, b) => (b.online - a.online) || (b.last - a.last) || a.id.localeCompare(b.id)); }
+  function renderSegs() {
+    const box = $('segs'); box.innerHTML = '';
+    $('segTitle').textContent = 'All segments · ' + S.segs.length;
+    sorted().forEach(g => {
+      const b = el('button', 'sgi'); b.type = 'button'; b.setAttribute('aria-current', g.id === S.seg);
+      const top = el('div', 'sgt'); top.appendChild(el('span', 'dot' + (g.online ? '' : ' off'))); top.appendChild(el('strong', null, g.id));
+      b.appendChild(top);
+      b.appendChild(el('small', 'muted', g.online + ' online · ' + g.users + ' users · ' + g.msgs + ' msgs' + (g.last ? ' · ' + ago(g.last) : '')));
+      const ppl = el('div', 'sgp');
+      g.list.slice().sort((x, y) => (y.on - x.on) || x.name.localeCompare(y.name)).forEach(m => {
+        const n = el('span', 'sgn' + (m.on ? ' on' : '')); n.appendChild(el('span', 'dot' + (m.on ? '' : ' off'))); n.appendChild(document.createTextNode(m.name)); ppl.appendChild(n);
+      });
+      b.appendChild(ppl);
+      b.onclick = () => pick(g.id);
+      box.appendChild(b);
+    });
+    if (!S.segs.length) box.appendChild(el('small', 'muted', 'No segments yet. They appear when users join one.'));
+  }
+  function pick(id) { S.seg = id; ls.set('chat.mon', id); openSeg(); renderSegs(); }
+
+  /* ---------- Rooms and messages ---------- */
+  const ROOMS = [{ id: 'general', name: 'General' }, { id: 'questions', name: 'Questions' }, { id: 'announcements', name: 'Announcements', adminOnly: true }];
+  const isAdmin = () => !!S.user && S.user.role === 'admin';
+  function arm(b, fn) {
+    b.onclick = () => {
+      if (b.classList.contains('armed')) { fn(); return; }
+      const old = b.textContent; b.classList.add('armed'); b.textContent = 'Sure?';
+      setTimeout(() => { b.classList.remove('armed'); b.textContent = old; }, 3000);
+    };
+  }
+  function renderRooms() {
+    const nav = $('rooms'); nav.innerHTML = '';
+    ROOMS.forEach(r => {
+      const b = el('button', 'room', r.name); b.type = 'button'; b.setAttribute('aria-current', r.id === S.room);
+      b.onclick = () => { S.room = r.id; renderRooms(); openSeg(); };
+      nav.appendChild(b);
+    });
+  }
+  function renderPeople(names) {
+    $('onTitle').textContent = 'Online in ' + (S.seg || '—') + ' · ' + names.length;
+    const ul = $('people'); ul.innerHTML = '';
+    names.forEach(n => { const li = el('li'); li.appendChild(el('span', 'dot')); li.appendChild(document.createTextNode(n)); ul.appendChild(li); });
+  }
+  function applyComposer() {
+    const r = ROOMS.filter(x => x.id === S.room)[0];
+    const blocked = !S.seg || S.muted || (r.adminOnly && !isAdmin());
+    $('note').textContent = S.muted ? 'An admin muted you. You can read but not post.' : 'Only admins can post in this room.';
+    $('composer').classList.toggle('hidden', blocked);
+    $('note').classList.toggle('hidden', !blocked || !S.seg);
+  }
+  function openSeg() {
+    clearTimeout(S.timer); S.gen++; S.last = 0; S.loaded = false; $('list').innerHTML = '';
+    const r = ROOMS.filter(x => x.id === S.room)[0];
+    $('segCode').textContent = S.seg; $('title').textContent = S.seg ? '# ' + r.name + ' · ' + S.seg : 'No segment selected';
+    $('clearBtn').classList.toggle('hidden', !isAdmin() || !S.seg);
+    applyComposer();
+    if (!S.seg) { renderPeople([]); $('list').appendChild(el('div', 'empty', 'Pick a segment from the list to monitor it.')); return; }
+    tick();
+  }
+  function add(m) {
+    const e = el('div', 'msg' + (m.user === S.user.name ? ' mine' : '')); e.dataset.id = m.id;
+    e.appendChild(el('b', null, m.user));
+    const t = el('div', 'tx', m.text); t.dir = 'auto'; e.appendChild(t);
+    e.appendChild(el('small', 't', new Date(m.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
+    if (isAdmin()) {
+      const x = el('button', 'del', '✕'); x.type = 'button'; x.title = 'Remove message';
+      x.onclick = () => A('deleteMessage', m.id).then(r => { if (r) gone(m.id); });
+      e.appendChild(x);
+    }
+    $('list').appendChild(e);
+  }
+  function gone(id) {
+    const e = $('list').querySelector('.msg[data-id="' + id + '"]');
+    if (!e || e.classList.contains('gone')) return;
+    e.classList.add('gone'); e.querySelector('.tx').textContent = 'Message removed';
+    const d = e.querySelector('.del'); if (d) d.remove();
+  }
+  function tick() {
+    clearTimeout(S.timer);
+    if (!S.token || !S.seg) return;
+    const my = S.gen, list = $('list'), first = !S.loaded;
+    call('poll', S.token, S.seg, S.room, S.last).then(r => {
+      if (my !== S.gen) return;
+      if (r.role !== S.user.role) { enter({ user: { name: S.user.name, role: r.role }, segment: S.seg }); return; }
+      const low = first || list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+      r.messages.forEach(m => {
+        if (list.querySelector('.msg[data-id="' + m.id + '"]')) return;
+        const em = list.querySelector('.empty'); if (em) em.remove(); add(m);
+      });
+      r.removed.forEach(gone);
+      S.last = Math.max(S.last, r.lastId); S.loaded = true;
+      if (!list.children.length) list.appendChild(el('div', 'empty', 'No messages yet. Say hello.'));
+      if (!!r.muted !== S.muted) { S.muted = !!r.muted; applyComposer(); }
+      renderPeople(r.online || []);
+      $('status').textContent = 'live';
+      if (low) list.scrollTop = list.scrollHeight;
+    }).catch(err => {
+      if (my !== S.gen) return;
+      if (dead(err)) { expired(); return; }
+      $('status').textContent = msg(err);
+    }).finally(() => { if (my === S.gen && S.token) S.timer = setTimeout(tick, 2500); });
+  }
+  $('composer').onsubmit = e => {
+    e.preventDefault();
+    const box = $('box'), text = box.value.trim();
+    if (!text || !S.seg) return;
+    box.value = '';
+    call('send', S.token, S.seg, S.room, text).then(r => {
+      if (!r.ok) { box.value = text; $('status').textContent = r.error; return; }
+      tick();
+    }).catch(err => { if (dead(err)) { expired(); return; } box.value = text; $('status').textContent = msg(err); });
+  };
+  arm($('clearBtn'), () => A('clearRoom', S.seg, S.room).then(r => { if (r) openSeg(); }));
+
+  /* ---------- Admin panel ---------- */
+  let USERS = [], toastT = 0;
+  const A = (fn, ...a) => call(fn, S.token, ...a)
+    .then(r => { if (r && r.ok === false) { toast(r.error); return null; } return r; })
+    .catch(err => { if (dead(err)) { expired(); return null; } toast(/FORBIDDEN/.test(msg(err)) ? 'You are not an admin anymore.' : msg(err)); return null; });
+  function toast(t) { $('toast').textContent = t; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').textContent = ''; }, 4500); }
+  $('adminBtn').onclick = () => { $('panel').classList.remove('hidden'); loadUsers(); };
+  $('panelClose').onclick = () => $('panel').classList.add('hidden');
+  addEventListener('keydown', e => { if (e.key === 'Escape') $('panel').classList.add('hidden'); });
+  function loadUsers() {
+    return A('adminUsers').then(r => {
+      if (!r) return;
+      USERS = r.users;
+      $('stats').textContent = r.totals.users + ' users · ' + r.totals.online + ' online · ' + r.totals.messages + ' messages';
+      renderUsers();
+    });
+  }
+  function inline(row, ph, onSave) {
+    if (row.querySelector('.pwrow')) return;
+    const w = el('div', 'pwrow'), i = el('input'), sv = el('button', 'sm', 'Save'), cn = el('button', 'sm', 'Cancel');
+    i.placeholder = ph; i.autocomplete = 'off'; sv.type = cn.type = 'button';
+    sv.onclick = () => onSave(i.value); cn.onclick = () => w.remove();
+    w.append(i, sv, cn); row.appendChild(w); i.focus();
+  }
+  function renderUsers() {
+    const q = $('uSearch').value.trim().toLowerCase(), box = $('uList'); box.innerHTML = '';
+    const rows = USERS.filter(u => !q || u.name.toLowerCase().includes(q) || u.segment.toLowerCase().includes(q))
+      .sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+    rows.forEach(u => {
+      const me = u.name.toLowerCase() === S.user.name.toLowerCase(), row = el('div', 'urow'), line = el('div', 'uline');
+      line.appendChild(el('span', 'dot' + (u.online ? '' : ' off')));
+      line.appendChild(el('strong', null, u.name + (me ? ' (you)' : '')));
+      if (u.role === 'admin') line.appendChild(el('span', 'tag admin', 'admin'));
+      if (u.status !== 'active') line.appendChild(el('span', 'tag ' + u.status, u.status));
+      if (u.segment) line.appendChild(el('span', 'tag', u.segment));
+      row.appendChild(line);
+      row.appendChild(el('small', 'muted', (u.online ? 'Online now' : 'Offline') + ' · ' + u.msgs + ' messages'));
+      if (!me) {
+        const a = el('div', 'acts'), done = r => { if (r) loadUsers(); };
+        const act = (label, cls, fn) => { const b = el('button', cls, label); b.type = 'button'; b.onclick = fn; a.appendChild(b); return b; };
+        act(u.role === 'admin' ? 'Remove admin' : 'Make admin', 'sm', () => A('adminSetRole', u.name, u.role === 'admin' ? 'user' : 'admin').then(done));
+        act(u.status === 'muted' ? 'Unmute' : 'Mute', 'sm', () => A('adminSetStatus', u.name, u.status === 'muted' ? 'active' : 'muted').then(done));
+        act(u.status === 'banned' ? 'Unban' : 'Ban', 'sm danger', () => A('adminSetStatus', u.name, u.status === 'banned' ? 'active' : 'banned').then(done));
+        act('Reset password', 'sm', () => inline(row, 'New password (6+ characters)', v => A('adminResetPassword', u.name, v).then(r => { if (r) { toast('Password changed for ' + u.name); loadUsers(); } })));
+        arm(act('Delete', 'sm danger', null), () => A('adminDeleteUser', u.name).then(done));
+        row.appendChild(a);
+      }
+      box.appendChild(row);
+    });
+    if (!rows.length) box.appendChild(el('div', 'empty', 'No users match.'));
+  }
+  $('uSearch').oninput = renderUsers; $('uRefresh').onclick = loadUsers;
+
+  /* ---------- Start ---------- */
+  const saved = ls.get('chat.token');
+  if (saved) {
+    call('resume', saved).then(r => { if (r.ok) { S.token = saved; enter(r); } else show('auth'); }).catch(() => show('auth'));
+  } else show('auth');
+})();
+</script>
+</body>
+</html>
